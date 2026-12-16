@@ -1,0 +1,8 @@
+{
+  "name": "Remix BD Slots",
+  "description": "Royal Bengal themed virtual casino slots game with 24-hour daily bonus rewards, countdown timer, and cloud-saved player wallet.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

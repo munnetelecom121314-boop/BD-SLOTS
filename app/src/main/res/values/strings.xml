@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">BD Slots</string>
+    <string name="welcome_subtitle">Royal Bengal Virtual Slots • Entertainment Only</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="daily_bonus_title">Daily 20 TK Bonus</string>
+    <string name="daily_bonus_ready_banner">20 TK Free Coins Ready! Tap to claim now</string>
+    <string name="daily_bonus_channel_name">Daily Bonus Alerts</string>
+    <string name="daily_bonus_channel_desc">Alerts when your 24-hour 20 TK free coin bonus is ready to claim</string>
+</resources>

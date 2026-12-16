@@ -1,0 +1,270 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidReferralCodeFormat(code) {
+      return code is string && code.size() >= 6 && code.size() <= 16 && code.matches('^[A-Z0-9\\-]+$');
+    }
+
+    function isValidWallet(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.coins is int && data.coins >= 0 && data.coins <= 100000000 &&
+             data.totalSpins is int && data.totalSpins >= 0 && data.totalSpins <= 10000000 &&
+             data.totalWon is int && data.totalWon >= 0 && data.totalWon <= 1000000000 &&
+             data.biggestWin is int && data.biggestWin >= 0 && data.biggestWin <= 100000000 &&
+             data.dailyStreak is int && data.dailyStreak >= 0 && data.dailyStreak <= 3650 &&
+             data.dailyReminderEnabled is bool &&
+             isValidReferralCodeFormat(data.referralCode) &&
+             data.referralClaimed is bool &&
+             (!('referredByCode' in data) || (isValidReferralCodeFormat(data.referredByCode))) &&
+             (!('lastDailyClaimAt' in data) || (data.lastDailyClaimAt is timestamp && data.lastDailyClaimAt <= request.time)) &&
+             (!('lastTopUpAt' in data) || (data.lastTopUpAt is timestamp && data.lastTopUpAt <= request.time)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isSpinAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+               'coins', 'totalSpins', 'totalWon', 'biggestWin', 'updatedAt'
+             ]) &&
+             incoming().totalSpins == existing().totalSpins + 1 &&
+             incoming().totalWon >= existing().totalWon &&
+             incoming().biggestWin >= existing().biggestWin;
+    }
+
+    function isDailyClaimAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+               'coins', 'dailyStreak', 'lastDailyClaimAt', 'updatedAt'
+             ]) &&
+             incoming().coins == existing().coins + 20 &&
+             incoming().dailyStreak == existing().dailyStreak + 1 &&
+             ('lastDailyClaimAt' in incoming()) &&
+             incoming().lastDailyClaimAt is timestamp &&
+             incoming().lastDailyClaimAt <= request.time &&
+             (!('lastDailyClaimAt' in existing()) ||
+              existing().lastDailyClaimAt == null ||
+              request.time >= existing().lastDailyClaimAt + duration.value(24, 'h'));
+    }
+
+    function isReferralClaimAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+               'coins', 'referralClaimed', 'referredByCode', 'updatedAt'
+             ]) &&
+             existing().referralClaimed == false &&
+             incoming().referralClaimed == true &&
+             incoming().coins == existing().coins + 500 &&
+             ('referredByCode' in incoming()) &&
+             incoming().referredByCode != existing().referralCode &&
+             exists(/databases/$(database)/documents/referral_codes/$(incoming().referredByCode)) &&
+             get(/databases/$(database)/documents/referral_codes/$(incoming().referredByCode)).data.ownerUid != request.auth.uid;
+    }
+
+    function isVirtualTopUpAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+               'coins', 'lastTopUpAt', 'updatedAt'
+             ]) &&
+             incoming().coins == existing().coins + 150 &&
+             ('lastTopUpAt' in incoming()) &&
+             incoming().lastTopUpAt is timestamp &&
+             incoming().lastTopUpAt <= request.time &&
+             (!('lastTopUpAt' in existing()) ||
+              existing().lastTopUpAt == null ||
+              request.time >= existing().lastTopUpAt + duration.value(1, 'h'));
+    }
+
+    function isSettingsAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+               'dailyReminderEnabled', 'displayName', 'updatedAt'
+             ]);
+    }
+
+    function isValidSpinRecord(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.type in ['SPIN', 'DAILY_BONUS', 'REFERRAL_BONUS', 'DEPOSIT_BONUS'] &&
+             data.betAmount is int && data.betAmount >= 0 && data.betAmount <= 10000 &&
+             data.winAmount is int && data.winAmount >= 0 && data.winAmount <= 100000000 &&
+             data.jackpotContribution is int && data.jackpotContribution >= 0 && data.jackpotContribution <= 1000 &&
+             data.jackpotPayout is int && data.jackpotPayout >= 0 && data.jackpotPayout <= 100000000 &&
+             data.reels is list && data.reels.size() <= 3 &&
+             (data.reels.size() == 0 || data.reels[0] is string) &&
+             data.label is string && data.label.size() >= 1 && data.label.size() <= 80 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidProgressiveJackpot(data) {
+      return data.jackpotId == 'royal_grand' &&
+             data.poolCoins is int && data.poolCoins >= 5000 && data.poolCoins <= 100000000 &&
+             data.totalContributions is int && data.totalContributions >= 0 && data.totalContributions <= 1000000000 &&
+             data.totalJackpotsWon is int && data.totalJackpotsWon >= 0 && data.totalJackpotsWon <= 10000000 &&
+             data.lastWonAmount is int && data.lastWonAmount >= 0 && data.lastWonAmount <= 100000000 &&
+             (!('lastWinnerUid' in data) || (data.lastWinnerUid is string && data.lastWinnerUid.size() >= 1 && data.lastWinnerUid.size() <= 128)) &&
+             (!('lastWinnerName' in data) || (data.lastWinnerName is string && data.lastWinnerName.size() >= 1 && data.lastWinnerName.size() <= 60)) &&
+             (!('lastWonAt' in data) || (data.lastWonAt is timestamp && data.lastWonAt <= request.time)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isJackpotFeedAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+               'poolCoins', 'totalContributions', 'updatedAt'
+             ]) &&
+             incoming().poolCoins > existing().poolCoins &&
+             incoming().poolCoins <= existing().poolCoins + 1000 &&
+             incoming().totalContributions == existing().totalContributions + (incoming().poolCoins - existing().poolCoins) &&
+             getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.totalSpins ==
+               get(/databases/$(database)/documents/users/$(request.auth.uid)).data.totalSpins + 1;
+    }
+
+    function isJackpotPayoutAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+               'poolCoins', 'totalJackpotsWon', 'lastWinnerUid',
+               'lastWinnerName', 'lastWonAmount', 'lastWonAt', 'updatedAt'
+             ]) &&
+             incoming().poolCoins == 5000 &&
+             incoming().totalJackpotsWon == existing().totalJackpotsWon + 1 &&
+             ('lastWinnerUid' in incoming()) &&
+             incoming().lastWinnerUid == request.auth.uid &&
+             ('lastWinnerName' in incoming()) &&
+             ('lastWonAt' in incoming()) &&
+             incoming().lastWonAmount == existing().poolCoins &&
+             getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.totalSpins ==
+               get(/databases/$(database)/documents/users/$(request.auth.uid)).data.totalSpins + 1 &&
+             getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.totalWon >=
+               get(/databases/$(database)/documents/users/$(request.auth.uid)).data.totalWon + existing().poolCoins;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().referralClaimed == false &&
+                       !('referredByCode' in incoming()) &&
+                       !('lastDailyClaimAt' in incoming()) &&
+                       !('lastTopUpAt' in incoming()) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'coins', 'totalSpins',
+                         'totalWon', 'biggestWin', 'dailyStreak',
+                         'dailyReminderEnabled', 'referralCode', 'referralClaimed',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'coins', 'totalSpins',
+                         'totalWon', 'biggestWin', 'dailyStreak',
+                         'lastDailyClaimAt', 'lastTopUpAt', 'dailyReminderEnabled',
+                         'referralCode', 'referralClaimed', 'referredByCode',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidWallet(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidWallet(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().referralCode == existing().referralCode &&
+                       incoming().createdAt == existing().createdAt &&
+                       (isSpinAction() || isDailyClaimAction() || isReferralClaimAction() || isVirtualTopUpAction() || isSettingsAction());
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /spins/{spinId} {
+        allow get: if isOwner(userId) && isValidId(spinId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(spinId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'type', 'betAmount', 'winAmount',
+                           'jackpotContribution', 'jackpotPayout',
+                           'reels', 'label', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'type', 'betAmount', 'winAmount',
+                           'jackpotContribution', 'jackpotPayout',
+                           'reels', 'label', 'createdAt'
+                         ]) &&
+                         isValidSpinRecord(incoming());
+
+        allow update, delete: if false;
+      }
+    }
+
+    match /jackpots/{jackpotId} {
+      allow get: if isSignedIn() && isValidId(jackpotId);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       jackpotId == 'royal_grand' &&
+                       incoming().jackpotId == 'royal_grand' &&
+                       incoming().poolCoins == 5000 &&
+                       incoming().totalContributions == 0 &&
+                       incoming().totalJackpotsWon == 0 &&
+                       incoming().lastWonAmount == 0 &&
+                       !('lastWinnerUid' in incoming()) &&
+                       !('lastWinnerName' in incoming()) &&
+                       !('lastWonAt' in incoming()) &&
+                       incoming().keys().hasAll([
+                         'jackpotId', 'poolCoins', 'totalContributions',
+                         'totalJackpotsWon', 'lastWonAmount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'jackpotId', 'poolCoins', 'totalContributions',
+                         'totalJackpotsWon', 'lastWinnerUid', 'lastWinnerName',
+                         'lastWonAmount', 'lastWonAt', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidProgressiveJackpot(incoming());
+
+      allow update: if isSignedIn() &&
+                       jackpotId == 'royal_grand' &&
+                       isValidProgressiveJackpot(incoming()) &&
+                       incoming().jackpotId == existing().jackpotId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (isJackpotFeedAction() || isJackpotPayoutAction());
+
+      allow delete: if false;
+    }
+
+    match /referral_codes/{code} {
+      allow get: if isSignedIn() && isValidReferralCodeFormat(code);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidReferralCodeFormat(code) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().code == code &&
+                       incoming().keys().hasAll(['ownerUid', 'code', 'createdAt']) &&
+                       incoming().keys().hasOnly(['ownerUid', 'code', 'createdAt']) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time;
+
+      allow update, delete: if false;
+    }
+  }
+}

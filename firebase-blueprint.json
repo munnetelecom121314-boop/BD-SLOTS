@@ -1,0 +1,255 @@
+{
+  "entities": {
+    "PlayerWallet": {
+      "title": "PlayerWallet",
+      "description": "Stores a player's virtual TK coin balance, slot statistics, 24-hour daily bonus state, and referral bonus state.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the wallet owner."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Player display name."
+        },
+        "coins": {
+          "type": "integer",
+          "description": "Current virtual TK coin balance."
+        },
+        "totalSpins": {
+          "type": "integer",
+          "description": "Total number of slot spins completed."
+        },
+        "totalWon": {
+          "type": "integer",
+          "description": "Cumulative virtual TK coins won."
+        },
+        "biggestWin": {
+          "type": "integer",
+          "description": "Largest single spin payout in virtual TK coins."
+        },
+        "dailyStreak": {
+          "type": "integer",
+          "description": "Number of 24h daily 20 TK bonuses claimed."
+        },
+        "lastDailyClaimAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last 20 TK daily bonus claim (written via FieldValue.serverTimestamp())."
+        },
+        "lastTopUpAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last virtual top-up +50% bonus claim (written via FieldValue.serverTimestamp())."
+        },
+        "dailyReminderEnabled": {
+          "type": "boolean",
+          "description": "Whether the player enabled 24h local reminder notifications."
+        },
+        "referralCode": {
+          "type": "string",
+          "description": "Player's unique referral code to share with friends."
+        },
+        "referralClaimed": {
+          "type": "boolean",
+          "description": "Whether the player has redeemed a friend's referral code for 500 TK."
+        },
+        "referredByCode": {
+          "type": "string",
+          "description": "The friend's referral code redeemed by this player."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Wallet creation timestamp (written via FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last wallet update timestamp (written via FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "coins",
+        "totalSpins",
+        "totalWon",
+        "biggestWin",
+        "dailyStreak",
+        "dailyReminderEnabled",
+        "referralCode",
+        "referralClaimed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SpinRecord": {
+      "title": "SpinRecord",
+      "description": "Immutable activity record for slot machine spins, progressive jackpot contributions/wins, 20 TK daily bonus claims, 50% virtual top-up bonuses, and 500 TK referral claims.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["SPIN", "DAILY_BONUS", "REFERRAL_BONUS", "DEPOSIT_BONUS"],
+          "description": "Activity entry type."
+        },
+        "betAmount": {
+          "type": "integer",
+          "description": "Virtual TK coins wagered on a spin (0 for bonuses)."
+        },
+        "winAmount": {
+          "type": "integer",
+          "description": "Virtual TK coins awarded (including any progressive jackpot payout)."
+        },
+        "jackpotContribution": {
+          "type": "integer",
+          "description": "Virtual TK coins fed from this bet into the progressive jackpot pool."
+        },
+        "jackpotPayout": {
+          "type": "integer",
+          "description": "Progressive jackpot grand pool coins won on this spin (0 if not triggered)."
+        },
+        "reels": {
+          "type": "string",
+          "description": "Up to 3 center-payline slot symbol IDs."
+        },
+        "label": {
+          "type": "string",
+          "description": "Human-readable result summary."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp (written via FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "type",
+        "betAmount",
+        "winAmount",
+        "jackpotContribution",
+        "jackpotPayout",
+        "reels",
+        "label",
+        "createdAt"
+      ]
+    },
+    "ProgressiveJackpot": {
+      "title": "ProgressiveJackpot",
+      "description": "Shared Royal Bengal progressive jackpot pool fed by a percentage of every slot bet and awarded on Triple Bengal Tiger.",
+      "type": "object",
+      "properties": {
+        "jackpotId": {
+          "type": "string",
+          "description": "Identifier of the progressive jackpot pool (royal_grand)."
+        },
+        "poolCoins": {
+          "type": "integer",
+          "description": "Current accumulated virtual TK coins in the progressive jackpot pool."
+        },
+        "totalContributions": {
+          "type": "integer",
+          "description": "Cumulative virtual TK coins contributed across all bets."
+        },
+        "totalJackpotsWon": {
+          "type": "integer",
+          "description": "Total number of times the grand progressive jackpot has been triggered."
+        },
+        "lastWinnerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the most recent grand jackpot winner."
+        },
+        "lastWinnerName": {
+          "type": "string",
+          "description": "Display name of the most recent grand jackpot winner."
+        },
+        "lastWonAmount": {
+          "type": "integer",
+          "description": "Amount of virtual TK coins awarded in the most recent grand jackpot win."
+        },
+        "lastWonAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the most recent grand jackpot win."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Pool initialization timestamp (written via FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last pool update timestamp (written via FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "jackpotId",
+        "poolCoins",
+        "totalContributions",
+        "totalJackpotsWon",
+        "lastWonAmount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReferralCode": {
+      "title": "ReferralCode",
+      "description": "Maps a shareable referral code to its owning user ID for server-verified 500 TK referral claims.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the referral code owner."
+        },
+        "code": {
+          "type": "string",
+          "description": "Unique uppercase referral code."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp (written via FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "code",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/PlayerWallet"
+      },
+      "description": "Per-user virtual coin wallet, 24-hour daily 20 TK bonus state, and 500 TK referral state."
+    },
+    "/users/{userId}/spins/{spinId}": {
+      "schema": {
+        "$ref": "#/entities/SpinRecord"
+      },
+      "description": "Per-user ledger of recent spins, progressive jackpot payouts, daily 20 TK bonus claims, and referral 500 TK claims."
+    },
+    "/jackpots/{jackpotId}": {
+      "schema": {
+        "$ref": "#/entities/ProgressiveJackpot"
+      },
+      "description": "Shared progressive jackpot pool document (royal_grand) fed by player bets and reset upon grand payout."
+    },
+    "/referral_codes/{code}": {
+      "schema": {
+        "$ref": "#/entities/ReferralCode"
+      },
+      "description": "Lookup index of registered referral codes."
+    }
+  }
+}
